@@ -25,6 +25,7 @@ import { deleteCommentDefinition, deleteCommentHandler } from "./tools/deleteCom
 import { getAttachmentDefinition, getAttachmentHandler } from "./tools/getAttachment.js";
 import { addAttachmentDefinition, addAttachmentHandler } from "./tools/addAttachment.js";
 import { exportContentDefinition, exportContentHandler } from "./tools/exportContent.js";
+import { addSmartLinksDefinition, addSmartLinksHandler } from "./tools/addSmartLinks.js";
 import { notificationsDefinition, notificationsHandler } from "./tools/notifications.js";
 import { startUpdateCheck, consumeUpdateNotice, updateNoticeForError } from "./shared/updateCheck.js";
 import { selfUpdateDefinition, selfUpdateHandler } from "./tools/selfUpdate.js";
@@ -89,6 +90,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         getAttachmentDefinition,
         addAttachmentDefinition,
         exportContentDefinition,
+        addSmartLinksDefinition,
         notificationsDefinition,
         selfUpdateDefinition
     ]
@@ -165,6 +167,9 @@ async function dispatchTool(request) {
         }
         case "export-content": {
             return await exportContentHandler(jira, args);
+        }
+        case "add-smartlinks": {
+            return await addSmartLinksHandler(jira, args);
         }
         case "notifications": {
             return await notificationsHandler(args);

@@ -1,4 +1,5 @@
-import { buildADF, resolveContent, respond, fail, FILE_PATH_HINT, EMBED_HINT } from "../utils.js";
+import { buildADFWithReport, resolveContent, respond, fail, FILE_PATH_HINT, EMBED_HINT } from "../utils.js";
+import { summarizeSmartLinks } from "../shared/smartLinks.js";
 import { planEmbeds, embedBaseDir, formatEmbedLines, writeDeferredDescription } from "../shared/embedAttachments.js";
 import { createSubTicketCore } from "./createSubTicket.js";
 export const createTicketDefinition = {
@@ -64,7 +65,8 @@ export async function createTicketHandler(jira, customFieldsMap, args) {
                 embedBaseDir: embedBaseDir(filePath),
             });
         }
-        const descriptionAdf = description ? buildADF(description, descriptionFormat) : null;
+        const built = description ? buildADFWithReport(description, descriptionFormat) : null;
+        const descriptionAdf = built?.adf ?? null;
         const planned = descriptionAdf ? await planEmbeds(jira, undefined, descriptionAdf, embedBaseDir(filePath)) : null;
         if (planned && "error" in planned)
             return fail(planned.error);
@@ -209,7 +211,7 @@ export async function createTicketHandler(jira, customFieldsMap, args) {
                     type: "text",
                     text: `Created ${key} in project ${projectKey}${additionalFieldsText}${urlText}${descriptionSource
                         ? `\nDescription from ${descriptionSource} (format: ${descriptionFormat}, ${description.length} characters)`
-                        : ""}${embedText}`
+                        : ""}${summarizeSmartLinks(built?.smartLinks ?? null)}${embedText}`
                 }
             ],
             _meta: {}

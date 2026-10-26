@@ -1,6 +1,7 @@
 import { Version3Client } from "jira.js";
 import type { DescriptionFormat, McpResponse } from "../utils.js";
-import { buildADF, resolveContent, respond, fail, FILE_PATH_HINT, EMBED_HINT } from "../utils.js";
+import { buildADFWithReport, resolveContent, respond, fail, FILE_PATH_HINT, EMBED_HINT } from "../utils.js";
+import { summarizeSmartLinks } from "../shared/smartLinks.js";
 import { planEmbeds, embedBaseDir, formatEmbedLines, writeDeferredDescription } from "../shared/embedAttachments.js";
 
 export const createSubTicketDefinition = {
@@ -50,7 +51,8 @@ export async function createSubTicketCore(
 ): Promise<McpResponse> {
   const { parentKey, summary, description = "", descriptionFormat = "plain", issueType = "Sub-task", descriptionSource } = args;
 
-  const descriptionAdf = description ? buildADF(description, descriptionFormat) : null;
+  const built = description ? buildADFWithReport(description, descriptionFormat) : null;
+  const descriptionAdf = built?.adf ?? null;
   const planned = descriptionAdf
     ? await planEmbeds(jira, undefined, descriptionAdf, args.embedBaseDir ?? embedBaseDir(undefined))
     : null;
@@ -107,7 +109,12 @@ export async function createSubTicketCore(
       : "";
 
     return {
-      content: [{ type: "text", text: `Created ${key} under ${parentKey}${urlText}${sourceText}${embedText}` }],
+      content: [
+        {
+          type: "text",
+          text: `Created ${key} under ${parentKey}${urlText}${sourceText}${summarizeSmartLinks(built?.smartLinks ?? null)}${embedText}`,
+        },
+      ],
       _meta: {},
     };
   } catch (error: any) {

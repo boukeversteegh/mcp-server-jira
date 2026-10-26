@@ -1,4 +1,5 @@
-import { buildADF, withJiraError, respond, fail, resolveContent, FILE_PATH_HINT, EMBED_HINT } from "../utils.js";
+import { buildADFWithReport, withJiraError, respond, fail, resolveContent, FILE_PATH_HINT, EMBED_HINT } from "../utils.js";
+import { summarizeSmartLinks } from "../shared/smartLinks.js";
 import { planEmbeds, applyEmbeds, embedBaseDir, formatEmbedLines } from "../shared/embedAttachments.js";
 import { checkVersion, contentVersion, fetchContent } from "../shared/contentVersion.js";
 export const updateCommentDefinition = {
@@ -57,7 +58,7 @@ export async function updateCommentHandler(jira, args) {
         });
         if (conflict)
             return respond(conflict);
-        const adf = buildADF(content.text, content.format);
+        const { adf, smartLinks } = buildADFWithReport(content.text, content.format);
         const planned = await planEmbeds(jira, issueKey, adf, embedBaseDir(filePath));
         if ("error" in planned)
             return fail(planned.error);
@@ -70,6 +71,7 @@ export async function updateCommentHandler(jira, args) {
         const newVersion = contentVersion((await fetchContent(jira, issueKey, commentId)).adf);
         return respond(`Successfully updated comment ${commentId} on ${issueKey} from ${content.source} (format: ${content.format}, ${content.text.length} characters)\n` +
             `New version: ${newVersion} — pass this as expectedVersion for the next patch.` +
+            summarizeSmartLinks(smartLinks) +
             formatEmbedLines(embedded));
     }, `Error updating comment ${commentId} on ${issueKey}`);
 }
