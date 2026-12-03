@@ -1,5 +1,6 @@
 import { convertADFToMarkdown, formatFieldValue, formatSection, hasMeaningfulValue } from "../shared/helpers.js";
 import { contentVersion } from "../shared/contentVersion.js";
+import { fetchTicketSnapshot } from "../shared/ticketVersion.js";
 import { linkRelationFor } from "./linkTickets.js";
 function formatFileSize(bytes) {
     if (bytes < 1024)
@@ -43,9 +44,12 @@ async function fetchDeployments(issueId, baseHost) {
         return [];
     }
 }
+function namesOf(values) {
+    return Array.isArray(values) ? values.map((v) => v?.name).filter(Boolean).join(", ") : "";
+}
 export const getTicketDetailsDefinition = {
     name: "get-ticket-details",
-    description: "Get detailed information about a specific ticket",
+    description: "Get detailed information about a specific ticket: fields, description, all comments, and the ticket version that add-comment requires.",
     inputSchema: {
         type: "object",
         properties: {
@@ -56,26 +60,9 @@ export const getTicketDetailsDefinition = {
 };
 export async function getTicketDetailsHandler(jira, customFieldsMap, args) {
     const { issueKey } = args;
-    const standardFields = [
-        "summary",
-        "status",
-        "assignee",
-        "description",
-        "created",
-        "updated",
-        "issuelinks",
-        "comment",
-        "parent",
-        "issuetype",
-        "subtasks",
-        "labels",
-        "attachment",
-    ];
-    const fieldsToFetch = [...standardFields, ...Array.from(customFieldsMap.values())];
-    const issue = await jira.issues.getIssue({
-        issueIdOrKey: issueKey,
-        fields: fieldsToFetch,
-    });
+    // All fields, and every comment across all pages: the ticket version covers both, so the caller
+    // must have been shown everything it covers.
+    const { issue, comments, snapshot } = await fetchTicketSnapshot(jira, issueKey);
     const baseHost = (process.env.JIRA_HOST || "").replace(/\/+$/, "");
     const url = baseHost ? `${baseHost}/browse/${issue.key}` : (issue.self || "");
     const deployments = await fetchDeployments(issue.id, baseHost);
@@ -110,7 +97,6 @@ export async function getTicketDetailsHandler(jira, customFieldsMap, args) {
     const relatedIssues = [linkedIssues || "No linked issues", subtasks || "No sub-tasks"]
         .filter((section) => section)
         .join("\n\n");
-    const comments = issue.fields.comment?.comments || [];
     const formattedComments = comments.length > 0
         ? comments
             .map((comment) => {
@@ -164,7 +150,13 @@ ${Object.entries(customFieldsData)
                     `Title: ${issue.fields.summary || "No summary"}`,
                     `Type: ${issue.fields.issuetype?.name || "Unknown type"}`,
                     `Status: ${issue.fields.status?.name || "No status"}`,
+                    `Priority: ${issue.fields.priority?.name || "No priority"}`,
                     `Assignee: ${issue.fields.assignee?.displayName || "Unassigned"}`,
+                    `Reporter: ${issue.fields.reporter?.displayName || "Unknown"}`,
+                    ...(issue.fields.resolution ? [`Resolution: ${issue.fields.resolution.name}`] : []),
+                    ...(issue.fields.duedate ? [`Due date: ${issue.fields.duedate}`] : []),
+                    ...(namesOf(issue.fields.components) ? [`Components: ${namesOf(issue.fields.components)}`] : []),
+                    ...(namesOf(issue.fields.fixVersions) ? [`Fix versions: ${namesOf(issue.fields.fixVersions)}`] : []),
                     `Labels: ${Array.isArray(issue.fields.labels) && issue.fields.labels.length > 0 ? issue.fields.labels.join(", ") : "No labels"}`,
                     `Parent: ${issue.fields.parent ? `${issue.fields.parent.key} (${issue.fields.parent.fields?.issuetype?.name || "Unknown type"}) - ${issue.fields.parent.fields?.summary || "No summary"}` : "No parent"}`,
                     `Created: ${issue.fields.created || "Unknown"}`,
@@ -178,7 +170,10 @@ ${Object.entries(customFieldsData)
                     ...(formattedAttachments ? [formatSection("Attachments", formattedAttachments), ""] : []),
                     ...(formattedDeployments ? [formatSection("Deployments", formattedDeployments), ""] : []),
                     ...(customFieldsSection ? [formatSection("Custom Fields", customFieldsSection.replace(/^Custom Fields:\n/, "")), ""] : []),
-                    formatSection("Comments", formattedComments),
+                    formatSection(`Comments (${comments.length})`, formattedComments),
+                    "",
+                    `Ticket version: ${snapshot.version} — covers the description, the fields and status, and all ${comments.length} comments above. ` +
+                        `Pass it as expectedTicketVersion to add-comment; the comment is refused if the ticket changed since.`,
                 ].join("\n"),
             },
         ],

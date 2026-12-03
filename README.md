@@ -9,13 +9,15 @@ The server provides the following tools:
 1. `list-sprint-tickets`: Gets all tickets in the active sprint for a given project
    - Required parameter: `projectKey` (string)
 
-2. `get-ticket-details`: Gets detailed information about a specific ticket
+2. `get-ticket-details`: Gets detailed information about a specific ticket: fields, description, all comments (every page), and the `Ticket version:` that `add-comment` requires — see [Ticket version for new comments](#ticket-version-for-new-comments)
    - Required parameter: `issueKey` (string)
 
 3. `add-comment`: Adds a comment to a specific ticket
    - Required parameter: `issueKey` (string)
    - Either `comment` (string) or `filePath` (string) — see [Editing content from a file](#editing-content-from-a-file)
    - Optional parameter: `commentFormat` — `plain` (default), `wiki`, `markdown` or `adf`
+   - Required parameter: `expectedTicketVersion` — the `Ticket version:` from `get-ticket-details`; the comment is refused when the ticket changed since — see [Ticket version for new comments](#ticket-version-for-new-comments)
+   - Optional parameter: `force` (boolean) — post without the version check
 
 4. `link-issues`: Links every outward issue to every inward issue, read as "outward *blocks* inward"
    - Required parameters: `outwardIssueKeys`, `inwardIssueKeys` (string arrays) — with `linkType: "Blocks"`, the outward keys are the blockers
@@ -224,6 +226,49 @@ someone wrote one meanwhile. So the lock covers the first write as well, without
 having to fetch the version of empty content.
 
 Pass `"force": true` to skip the check and overwrite regardless.
+
+### Ticket version for new comments
+
+A new comment reacts to the whole ticket, so `add-comment` requires `expectedTicketVersion`: the
+`Ticket version:` (`t1-…`) that `get-ticket-details` reports at the end of its output. It is a
+hash over
+
+- the description (its content version),
+- every comment, by ID and body (and visibility restriction) — so an edited or deleted comment
+  counts as well as a new one; `get-ticket-details` fetches all pages of comments for this,
+- all other fields of the ticket, including status, assignee, labels, links and custom fields,
+- the issue key, so a version of one ticket never matches another.
+
+When the ticket changed since that version, the comment is not posted. The refusal lists what
+changed — new comments with author, time and first line, edited or deleted comments, a changed
+description, and each changed field with its old and new value — and asks to read the ticket
+again with `get-ticket-details`, reconsider the comment, and post it with the new version. The
+list is available for versions this server process handed out; for any other version the refusal
+says only that the ticket changed. After a successful comment the response reports the new
+ticket version, so a follow-up comment needs no re-read for the comment just posted (unless it
+uploaded attachments, which change the ticket as well).
+
+Fields that change without anyone changing the ticket are left out, so that two reads of an
+unchanged ticket give the same version. The list, with the reason for each, is in
+`shared/ticketVersion.ts` (`EXCLUDED_FIELDS`, `EXCLUDED_FIELD_TYPES`):
+
+- `updated`, `lastViewed`, `watches`, `votes`, `statuscategorychangedate`
+- time tracking: `worklog`, `timetracking`, `timespent`, `timeestimate`, `progress`, `workratio`
+  and their `aggregate…` variants
+- SLA fields (Jira Service Management timers, which tick on every read)
+- the Development field (a serialized object that differs on every read)
+- Rank (moves when a board is reordered)
+- `[CHART] Time in Status` and `[CHART] Date of First Response` (derived from status and comments)
+
+Within field values, `self` links, avatars and icons are ignored, users count by account ID, and
+linked issues, sub-tasks and the parent count by key — a status change of a linked issue does not
+change this ticket's version. Empty and absent fields count the same.
+
+`export-content` does not report the ticket version: it exports one piece of content, and a
+comment must be based on the whole ticket.
+
+`"force": true` posts without the check. It is meant for comments that are right regardless of
+the ticket's state, not as a way around a refusal.
 
 ### Embedding files in descriptions and comments
 

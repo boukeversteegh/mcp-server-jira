@@ -42,6 +42,7 @@ function fakeJira(links = []) {
         key: issueIdOrKey,
         fields: {
           summary: `Summary of ${issueIdOrKey}`,
+          comment: { comments: [], total: 0 },
           issuelinks: store
             .filter((l) => l.from === issueIdOrKey || l.to === issueIdOrKey)
             .map((l) => ({

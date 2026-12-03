@@ -1,4 +1,15 @@
 import { Version3Client } from "jira.js";
+/**
+ * Optimistic concurrency for descriptions and comments.
+ *
+ * Confluence hands out a page version number and rejects an update carrying a stale one.
+ * Jira has no equivalent: an issue's `updated` timestamp moves for any change at all — a
+ * transition, a label, an assignee — so using it as a lock would reject description patches
+ * that never conflicted with anything. Instead the version is derived from the content
+ * itself, so it changes exactly when the thing being patched changes.
+ */
+/** Stable stringify: key order must not affect the version. */
+export declare function canonical(value: any): string;
 /** Version token for a piece of ADF content. Empty content has a stable version of its own. */
 export declare function contentVersion(adf: any): string;
 /**

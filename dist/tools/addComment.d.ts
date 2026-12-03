@@ -17,6 +17,14 @@ export declare const addCommentDefinition: {
                 type: string;
                 description: string;
             };
+            expectedTicketVersion: {
+                type: string;
+                description: string;
+            };
+            force: {
+                type: string;
+                description: string;
+            };
             commentFormat: {
                 type: string;
                 enum: string[];
@@ -31,4 +39,6 @@ export declare function addCommentHandler(jira: Version3Client, args: {
     comment?: string;
     filePath?: string;
     commentFormat?: DescriptionFormat;
+    expectedTicketVersion?: string;
+    force?: boolean;
 }): Promise<McpResponse>;

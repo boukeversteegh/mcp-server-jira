@@ -134,7 +134,14 @@ async function dispatchTool(request: { params: { name: string; arguments?: unkno
     }
 
     case "add-comment": {
-      return await addCommentHandler(jira, args as { issueKey: string; comment?: string; filePath?: string; commentFormat?: "plain" | "wiki" | "markdown" | "adf" });
+      return await addCommentHandler(jira, args as {
+        issueKey: string;
+        comment?: string;
+        filePath?: string;
+        commentFormat?: "plain" | "wiki" | "markdown" | "adf";
+        expectedTicketVersion?: string;
+        force?: boolean;
+      });
     }
 
     case "update-comment": {
