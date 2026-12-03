@@ -12,7 +12,7 @@ import { Version3Client } from "jira.js";
  */
 
 /** Stable stringify: key order must not affect the version. */
-function canonical(value: any): string {
+export function canonical(value: any): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   const keys = Object.keys(value).sort();

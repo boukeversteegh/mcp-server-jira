@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
  * itself, so it changes exactly when the thing being patched changes.
  */
 /** Stable stringify: key order must not affect the version. */
-function canonical(value) {
+export function canonical(value) {
     if (value === null || typeof value !== "object")
         return JSON.stringify(value) ?? "null";
     if (Array.isArray(value))
